@@ -4,8 +4,8 @@
 // Sleeper settings (playoff_teams, playoff_week_start, playoff_round_type) plus the live
 // winners_bracket / losers_bracket (rounds, byes, from-pointers, whether winners advance).
 // There is no loser_bracket_type field in the Sleeper API. Seeding uses wins (ties as ½)
-// then points for — the same tiebreak as Standings. Unlocked seeds show the likeliest team
-// with a %. Same bracket component as SHADYNASTY HQ.
+// then points for — the same tiebreak as Standings. Each seed is a distinct team in that order.
+// A % is that team's chance of that seed. Same bracket component as SHADYNASTY HQ.
 (function(){
 function S_(L){return L.raw.settings||{}}
 function nTeams(L){return Object.keys(L.rosters).length}
@@ -24,9 +24,11 @@ function standardSix(start){return [{m:1,r:1,s1:start+3,s2:start+4},{m:2,r:1,s1:
 function standardFour(start){return [{m:1,r:1,s1:start,s2:start+3},{m:2,r:1,s1:start+1,s2:start+2},{m:3,r:2,p:1,t1_from:{w:1},t2_from:{w:2}},{m:4,r:2,p:3,t1_from:{l:1},t2_from:{l:2}}]}
 function standardEight(start){return [{m:1,r:1,s1:start,s2:start+7},{m:2,r:1,s1:start+3,s2:start+4},{m:3,r:1,s1:start+1,s2:start+6},{m:4,r:1,s1:start+2,s2:start+5},{m:5,r:2,t1_from:{w:1},t2_from:{w:2}},{m:6,r:2,t1_from:{w:3},t2_from:{w:4}},{m:7,r:2,p:5,t1_from:{l:1},t2_from:{l:2}},{m:8,r:2,p:7,t1_from:{l:3},t2_from:{l:4}},{m:9,r:3,p:1,t1_from:{w:5},t2_from:{w:6}},{m:10,r:3,p:3,t1_from:{l:5},t2_from:{l:6}}]}
 function standardBracket(n,start){start=start||1;if(n===6)return standardSix(start);if(n===4)return standardFour(start);if(n===8)return standardEight(start);return standardSix(start)}
-function likelySeeds(T,S,CL,locked){var ids=Object.keys(T).map(Number),n=ids.length,out=[];
-  if(locked){var ord=ids.slice().sort(function(a,b){return CL[b].W-CL[a].W||T[b].pf-T[a].pf||a-b});ord.forEach(function(id,i){out[i+1]={rid:id,p:1,locked:true}});return out}
-  for(var s=1;s<=n;s++){var best=ids[0],p=-1;ids.forEach(function(i){var x=S[i]&&S[i].seed?S[i].seed[s-1]||0:0;if(x>p||(x===p&&best!=null&&(CL[i].W>CL[best].W||(CL[i].W===CL[best].W&&T[i].pf>T[best].pf)))){p=x;best=i}});out[s]={rid:best,p:p,locked:p>=0.995}}
+// One team per seed. Order is the scenario standings: wins (ties as ½, including picked games) then points for.
+// Picking the modal team independently for each seed could put the same team in two seeds.
+function likelySeeds(T,S,CL,locked){var ids=Object.keys(T).map(Number),out=[];
+  var ord=ids.slice().sort(function(a,b){return CL[b].W-CL[a].W||T[b].pf-T[a].pf||a-b});
+  ord.forEach(function(id,i){var s=i+1,p=S[id]&&S[id].seed?S[id].seed[s-1]||0:0;out[s]={rid:id,p:locked?1:p,locked:!!locked||p>=0.995}});
   return out}
 function avHTML(t){return t&&t.av?'<img class="av" src="'+esc(t.av)+'" alt="" loading="lazy" referrerpolicy="no-referrer">':''}
 function brLab(m,kind){return m.p===1?(kind==='tb'?'🚽 TOILET BOWL FINAL':'🏆 CHAMPIONSHIP'):m.p?(kind==='tb'?'Consolation · ':'')+m.p+(m.p===3?'rd':'th')+' place':''}
@@ -157,7 +159,7 @@ function mountLeague(box,L,arg){var T=teamMap(L),pt=ptOf(L),pws=pwsOf(L),st=S_(L
       '<div data-wi="table"><div class="pm-sum hint"></div>'+
       '<div class="tw"><table class="stt pm-t"><thead><tr><th>#</th><th class="w">Team</th><th>W-L</th><th>Playoffs</th><th>Status</th></tr></thead><tbody></tbody></table></div></div>'+
       '<div data-wi="playoffs"><h3>🏆 Projected playoff bracket</h3>'+
-      '<div class="hint">'+pt+'-team Sleeper bracket, '+rMax+' round'+(rMax===1?'':'s')+' in weeks '+wk0+'–'+wkN+' ('+((+st.playoff_round_type||0)===2?'two weeks per round':'one week per round')+'). '+byeNote+'Seeded by wins, then points for — same tiebreak as Standings. A % means that seed isn\'t locked; that\'s the likeliest team. <b>Tap a team in any matchup to advance them</b> to the final. Unpicked games default to the higher seed, shown faintly in later rounds. Changing a seed or an earlier pick clears later picks that no longer fit.</div>'+
+      '<div class="hint">'+pt+'-team Sleeper bracket, '+rMax+' round'+(rMax===1?'':'s')+' in weeks '+wk0+'–'+wkN+' ('+((+st.playoff_round_type||0)===2?'two weeks per round':'one week per round')+'). '+byeNote+'Seeded by wins, then points for — same tiebreak as Standings. A % is that team\'s chance of that seed, and each seed is a different team. <b>Tap a team in any matchup to advance them</b> to the final. Unpicked games default to the higher seed, shown faintly in later rounds. Changing a seed or an earlier pick clears later picks that no longer fit.</div>'+
       '<div class="pm-act pm-bact"><button type="button" class="chip" data-a="resetpo">↺ Reset playoff bracket</button></div>'+
       '<div class="pm-br" data-br="po" role="region" aria-label="Projected playoff bracket"></div>'+
       '<div class="pm-champ" data-champ="po" hidden></div></div>'+
