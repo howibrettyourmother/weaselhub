@@ -589,13 +589,15 @@ var Finale = (function () {
     var btn = document.getElementById('refresh');
     if (btn) btn.className = 'busy';
     var bust = '&_=' + Date.now();
-    var espn = 'https://site.api.espn.com/apis/site/v2/sports/football/nfl/scoreboard?week=' + WEEK + '&seasontype=2' + bust;
+    var espn = 'https://site.web.api.espn.com/apis/site/v2/sports/football/nfl/scoreboard?week=' + WEEK + '&seasontype=2' + bust;
     Promise.all([
       getJSON(API + '/rosters?' + bust.slice(1)),
       getJSON(API + '/users?' + bust.slice(1)),
       getJSON(API + '/matchups/' + WEEK + '?' + bust.slice(1)),
       getJSON(espn).catch(function () {
-        return getJSON('https://site.api.espn.com/apis/site/v2/sports/football/nfl/scoreboard?' + bust.slice(1));
+        return getJSON('https://site.api.espn.com/apis/site/v2/sports/football/nfl/scoreboard?week=' + WEEK + '&seasontype=2' + bust);
+      }).catch(function () {
+        return getJSON('https://cdn.espn.com/core/nfl/scoreboard?xhr=1&week=' + WEEK + '&seasontype=2' + bust).then(function (j) { return (j && j.content && j.content.sbData) || null; });
       }).catch(function () { return null; }),
       loadPlayers()
     ]).then(function (rows) {
