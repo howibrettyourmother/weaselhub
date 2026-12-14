@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow,noarchive,nosnippet">
+<meta name="googlebot" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<title>Week 14 Finale · Weasel Hub</title>
+<meta name="theme-color" content="#05070d">
+<meta name="apple-mobile-web-app-title" content="Wk 14 Finale">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="apple-touch-icon" href="apple-touch-icon.png?v=4">
+<link rel="icon" type="image/png" sizes="32x32" href="icons/icon-32.png?v=4">
+<link rel="shortcut icon" href="favicon.ico?v=4">
+<link rel="preconnect" href="https://api.sleeper.app">
+<link rel="preconnect" href="https://site.api.espn.com">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css?v=39">
+<style>
+body.fin{padding-bottom:calc(16px + env(safe-area-inset-bottom))}
+.fin #ticker{display:flex;justify-content:space-between;align-items:baseline;gap:8px;max-width:1000px;margin:0 auto;padding:2px 12px 8px}
+.fin #ticker b{flex:1;min-width:0;font:700 15px/1.25 var(--disp);letter-spacing:.03em;color:var(--gold)}
+.fin #ticker small{flex:0 0 auto;color:var(--mute);font:500 11px var(--disp);letter-spacing:.04em;white-space:nowrap}
+.fin #ticker.bad{background:#6d1218}
+.fin #ticker.bad b,.fin #ticker.bad small{color:#fff}
+.fin .sc{padding:8px 10px 10px;margin:0 0 8px}
+.fin .sc.me{border-color:rgba(255,199,44,.55)}
+.fin .ytp{font-size:12.5px;color:var(--mute);margin:3px 0 0;overflow-wrap:anywhere}
+.fin .ytp b{color:var(--ink);font-weight:650}
+.fin .bigline{font-size:16px;line-height:1.35;margin:8px 0}
+.fin .seedwrap{display:flex;align-items:center;gap:12px;margin:2px 0 6px}
+.fin .seedbig{font:700 48px/1 var(--disp);color:var(--gold);letter-spacing:.02em}
+.fin .danger{margin:0 0 10px;padding:12px;border-radius:12px;background:linear-gradient(180deg,#ff3b3b,#a90f17);color:#fff;font:700 22px/1.2 var(--disp);letter-spacing:.08em;text-align:center}
+.fin .brand a{text-decoration:none;color:inherit}
+</style>
+</head>
+<body class="fin">
+<header class="top">
+<div class="brand"><a href="index.html" aria-label="Weasel Hub home"><img class="logo" src="img/wilson-weasel.png?v=3" alt="Wilson Weasel" width="44" height="44"></a><a href="index.html"><b>WEASEL HUB</b></a><small id="sub">WEEK 14<br>FINALE</small><button id="refresh" type="button" aria-label="Refresh">&#x21bb;</button></div>
+<div id="ticker" aria-live="polite"><b>Loading live scores…</b><small></small></div>
+</header>
+<div id="err" class="wrap err" style="display:none"></div>
+<main class="wrap" id="view"><div class="spin">Loading…</div></main>
+<script src="finale.js?v=1"></script>
+</body>
+</html>

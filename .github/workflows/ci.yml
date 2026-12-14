@@ -19,3 +19,5 @@ jobs:
         run: grep -o 'src="[a-z0-9]*\.js' index.html | cut -d'"' -f2 | xargs -I{} test -f {}
       - name: simulator unit tests
         run: node tests/core.test.js
+      - name: finale scenario math
+        run: node tests/finale.test.js
