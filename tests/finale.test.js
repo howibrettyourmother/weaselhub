@@ -253,4 +253,30 @@ t('ESPN abbreviations and byes', function () {
   assert.strictEqual(g.teams.PIT.state, 'pre');
 });
 
+t('starters who already scored in a live game are still playing', function () {
+  var rows = cloneRows();
+  var bad = rows.filter(function (r) { return r.roster.roster_id === 4; })[0];
+  bad.mu.starters = ['4984', '7525'];
+  bad.mu.players_points = { '4984': 12.4, '7525': 9 };
+  var live = { ok: true, byes: {}, teams: { BUF: { state: 'in', slot: 'SNF', detail: 'Q3 5:00' }, GB: { state: 'in', slot: 'SNF', detail: 'Q3 5:00' }, PHI: { state: 'post', slot: 'Final', detail: 'Final' } } };
+  var m = pack(rows, live, PLAYERS);
+  var b = byRole(m, 'badfish');
+  assert.deepStrictEqual(b.left.map(function (p) { return p.name; }), ['Josh Allen']);
+  assert.strictEqual(b.left[0].playing, true);
+  assert.ok(b.open);
+  assert.ok(F.renderHTML(m).indexOf('playing, 12.40 pts') >= 0);
+  assert.ok(F.renderHTML(m).indexOf('no starters left at zero') < 0);
+});
+
+t('fallback: SNF starters stay open after scoring, MNF only at zero', function () {
+  var rows = cloneRows();
+  var bad = rows.filter(function (r) { return r.roster.roster_id === 4; })[0];
+  bad.mu.starters = ['4984', '5850', '7525'];
+  bad.mu.players_points = { '4984': 12.4, '5850': 3, '7525': 9 };
+  var m = pack(rows, { ok: false, teams: {}, byes: {} }, PLAYERS);
+  var names = byRole(m, 'badfish').left.map(function (p) { return p.name; });
+  assert.deepStrictEqual(names, ['Josh Allen', 'Josh Jacobs']);
+  assert.ok(byRole(m, 'badfish').open);
+});
+
 console.log(n + ' tests passed');

@@ -190,10 +190,21 @@ var Finale = (function () {
         var pl = playerOf(players, id);
         var pts = playerPts(mu, id);
         var st = stateFor(pl.team, games);
-        var yet = pts === 0 && (st.state === 'pre' || st.state === 'in' || (!pl.team && !isNaN(+id)));
+        var noTeam = !pl.team && !isNaN(+id);
+        var inPlay = false;
+        var yet;
+        if (games.ok) {
+          // Scoreboard loaded: a game in progress means the starter is still playing, scored or not.
+          inPlay = st.state === 'in';
+          yet = inPlay || (pts === 0 && st.state === 'pre') || (pts === 0 && noTeam);
+        } else {
+          // Fallback: SNF teams are open even after scoring; MNF teams only while at zero.
+          inPlay = !!pl.team && LEFT[pl.team] === 'SNF' && pts !== 0;
+          yet = (!!pl.team && LEFT[pl.team] === 'SNF') || (pts === 0 && (st.state === 'pre' || noTeam));
+        }
         if (pts !== 0 || st.state === 'in' || st.state === 'post') started = true;
-        if (st.state === 'pre' || st.state === 'in' || (!pl.team && !isNaN(+id))) open = true;
-        if (yet) left.push({ name: pl.name, pos: pl.pos, team: pl.team || '?', slot: pl.team ? ytpSlot(st) : '?' });
+        if (yet) open = true;
+        if (yet) left.push({ name: pl.name, pos: pl.pos, team: pl.team || '?', slot: pl.team ? ytpSlot(st) : '?', playing: inPlay, ptsCents: pts });
       });
       return {
         rid: r.roster_id,
@@ -352,6 +363,7 @@ var Finale = (function () {
       if (p.pos) bits.push(p.pos);
       if (p.team && p.team !== '?') bits.push(p.team);
       if (p.slot && p.slot !== '?') bits.push(p.slot);
+      if (p.playing) bits.push('playing, ' + f2(p.ptsCents) + ' pts');
       return esc(bits.join(' · '));
     });
     return '<div class="ytp"><b>' + esc(team.name) + ' yet to play:</b> ' + bits.join(', ') + '</div>';
@@ -409,10 +421,10 @@ var Finale = (function () {
         ? b.ramrod.name + ' leads ' + b.tet.name + ' by ' + f2(-b.tetLeadCents) + '.'
         : b.tet.name + ' and ' + b.ramrod.name + ' are tied.';
     var left = b.badfish.left.length
-      ? '<p class="ytp"><b>' + esc(b.badfish.name) + ' still to play:</b> ' + b.badfish.left.map(function (p) {
-        return esc([p.name, p.pos, p.team, p.slot].filter(function (x) { return x && x !== '?'; }).join(' · '));
+      ? '<p class="ytp"><b>' + esc(b.badfish.name) + ' still playing:</b> ' + b.badfish.left.map(function (p) {
+        return esc([p.name, p.pos, p.team, p.slot, p.playing ? 'playing, ' + f2(p.ptsCents) + ' pts' : ''].filter(function (x) { return x && x !== '?'; }).join(' · '));
       }).join(', ') + '</p>'
-      : '<p class="ytp"><b>' + esc(b.badfish.name) + ':</b> no starters left at zero.</p>';
+      : '<p class="ytp"><b>' + esc(b.badfish.name) + ':</b> no starters left.</p>';
     var pfLine = b.weasels.name + ' ' + f2(b.weasels.pfCents) + ' · ' + b.badfish.name + ' ' + f2(b.badfish.pfCents) + ' · ' + b.ramrod.name + ' ' + f2(b.ramrod.pfCents);
     return '<section class="panel"><h2>Bye race <small>TOP 2</small></h2>' + flag +
       '<div class="seedwrap"><div class="seedbig">#' + seed + '</div><div><b>' + esc(b.weasels.name) + '</b><div class="hint" style="margin:0">projected seed' + (seed <= BYES ? ' · bye' : '') + '</div></div></div>' +
@@ -495,7 +507,7 @@ var Finale = (function () {
   function getJSON(url) {
     var ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
     var timer = ctrl ? setTimeout(function () { ctrl.abort(); }, 20000) : null;
-    return fetch(url, { cache: 'no-store', signal: ctrl ? ctrl.signal : undefined }).then(function (r) {
+    return fetch(url, { signal: ctrl ? ctrl.signal : undefined }).then(function (r) {
       if (timer) clearTimeout(timer);
       if (!r.ok) throw new Error(r.status + ' ' + url.split('?')[0]);
       return r.json();
@@ -577,7 +589,7 @@ var Finale = (function () {
     var btn = document.getElementById('refresh');
     if (btn) btn.className = 'busy';
     var bust = '&_=' + Date.now();
-    var espn = 'https://site.api.espn.com/apis/site/v2/sports/football/nfl/scoreboard?week=' + WEEK + '&seasontype=2&dates=2026' + bust;
+    var espn = 'https://site.api.espn.com/apis/site/v2/sports/football/nfl/scoreboard?week=' + WEEK + '&seasontype=2' + bust;
     Promise.all([
       getJSON(API + '/rosters?' + bust.slice(1)),
       getJSON(API + '/users?' + bust.slice(1)),
