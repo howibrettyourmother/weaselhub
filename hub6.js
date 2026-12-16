@@ -31,7 +31,11 @@ function leagueTable(L){var st=standings(L),n=nTeams(L),pt=ptOf(L),mine=myPicksF
 function renderStandings(el){if(!D.leagues.length){el.innerHTML='<div class="panel empty">No active leagues.</div>';return}
   el.innerHTML='<section class="panel"><h2>📊 Standings & odds <small>WEEK '+D.week+'</small></h2><div class="hint">Every team in every league. Playoffs / #1 seed = share of '+int(window.WHMC?WHMC.N:3000)+' simulated seasons (live scores this week, the real remaining Sleeper schedule, wins then PF for seeding). Pick = projected '+(+D.season+1)+' rookie slot from the same simulation: non-playoff teams by lowest max PF, playoff teams by simulated playoff finish (small numbers = likely range). 🎯 = you own that team\'s pick. The gold line is the playoff cut. <a href="#whatif">What If →</a></div>'+
     D.leagues.map(leagueTable).join('')+'</section>'+datesHTML(D.leagues);
-  if(window.WHMC&&D.leagues.some(function(L){return !WHMC.get(L)}))WHMC.ready().then(function(){if(curTab()[0]==='standings')rerender()})}
+  // Dec 2026: opening #standings directly used to freeze the page: L.sides only exists after computeAll(), so WHMC.get stayed null and
+  // ready() re-rendered forever. Build sides first, and only re-render if the simulation version actually moved.
+  if(!D.M)try{D.M=computeAll()}catch(e){}
+  if(window.WHMC&&D.leagues.some(function(L){return !WHMC.get(L)})){var v0=WHMC.ver;WHMC.ready().then(function(){if(curTab()[0]==='standings'&&WHMC.ver!==v0)rerender()})}
+}
 // ---------- PLAYER FINDER ----------
 var IDX=null;
 function index(){if(IDX)return IDX;var seen={};(D.allLeagues||D.leagues).forEach(function(L){Object.keys(L.rosters).forEach(function(k){(L.rosters[k].players||[]).forEach(function(p){seen[p]=1})});Object.keys((L.V&&L.V.p)||{}).forEach(function(p){seen[p]=1})});

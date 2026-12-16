@@ -106,7 +106,7 @@ function slotChipLabel(k,cnt){if(k==='thu3'&&!cnt.thu1&&!cnt.thu2)return 'Thursd
   if((k==='sat1'||k==='sat2'||k==='sat3')&&((cnt.sat1?1:0)+(cnt.sat2?1:0)+(cnt.sat3?1:0))===1)return 'Saturday';
   return SLOTNAME[k]||k}
 function loadGames(bust){
-  var SBU='https://site.api.espn.com/apis/site/v2/sports/football/nfl/scoreboard?week='+D.week+'&seasontype=2&dates='+D.season;
+  var SBU='https://site.web.api.espn.com/apis/site/v2/sports/football/nfl/scoreboard?week='+D.week+'&seasontype=2&dates='+D.season;
   // one retry with a fresh cache-buster before falling back (a stale CDN copy can come back without CORS headers)
   return J(SBU+(bust?'&_='+Date.now():'')).catch(function(){return J(SBU+'&_='+Date.now()+'r')}).then(function(sb){
     var g={},byes={};(sb.week&&sb.week.teamsOnBye||[]).forEach(function(t){byes[ESPN_FIX[t.abbreviation]||t.abbreviation]=1});
@@ -162,10 +162,10 @@ function loadLeagues(){
       if(!mine.length){D.skipped.push({name:L.name,why:'no roster for you'});return null}
       L.me=mine[0].roster_id;L.slots=L.rp.filter(function(p){return !NONSTART[p]});
       L.mu=r[2]||[];var mm=L.mu.filter(function(m){return m.roster_id===L.me})[0];
-      if(!L.mu.length||!mm||mm.matchup_id==null){D.skipped.push({name:L.name,why:'no matchup in week '+D.week});return null}
-      var om=L.mu.filter(function(m){return m.matchup_id===mm.matchup_id&&m.roster_id!==L.me})[0];
-      if(!om){D.skipped.push({name:L.name,why:'no opponent this week'});return null}
-      L.opp=om.roster_id;return L})}))}).then(function(arr){D.leagues=arr.filter(Boolean)})}
+      if(!L.mu.length||!mm){D.skipped.push({name:L.name,why:'no matchup in week '+D.week});return null}
+      // playoff byes (Dec 2026): Sleeper leaves matchup_id null for bye teams. Keep the league (SHADYNASTY vanished from the hub in Week 15 otherwise).
+      var om=mm.matchup_id==null?null:L.mu.filter(function(m){return m.matchup_id===mm.matchup_id&&m.roster_id!==L.me})[0];
+      L.bye=!om;L.opp=om?om.roster_id:null;return L})}))}).then(function(arr){D.leagues=arr.filter(Boolean)})}
 function refreshMatchups(bust){var ls=D.allLeagues||D.leagues,bad=0;return Promise.all(ls.map(function(L){return S('/v1/league/'+L.id+'/matchups/'+D.week+(bust?'?_='+Date.now():'')).then(function(m){if(m&&m.length)L.mu=m}).catch(function(){bad++})})).then(function(){if(bust&&ls.length&&bad===ls.length)throw new Error('Sleeper unreachable');return bad})}
 
 // ---------------- core model ----------------
@@ -294,7 +294,7 @@ function normN(n){return String(n||'').toLowerCase().replace(/[^a-z]/g,'').repla
 function espnInactives(){var now=Date.now(),ids=relevantIds(),byTeam={};Object.keys(ids).forEach(function(id){if(isNaN(+id))return;var pi=pinfo(id);if(pi.team)(byTeam[pi.team]=byTeam[pi.team]||[]).push(id)});
   var games={};Object.keys(D.games||{}).forEach(function(t){var g=D.games[t];if(!byTeam[t]||!g||!g.id||g.state==='post')return;if(g.state==='pre'&&g.kick-now>150*6e4)return;games[g.id]=g});
   var gl=Object.keys(games).map(function(k){return games[k]}),NS={};if(!gl.length){D.stat={};return Promise.resolve(0)}
-  return Promise.all(gl.map(function(g){return J('https://site.api.espn.com/apis/site/v2/sports/football/nfl/summary?event='+g.id+'&_='+now).then(function(sm){
+  return Promise.all(gl.map(function(g){return J('https://site.web.api.espn.com/apis/site/v2/sports/football/nfl/summary?event='+g.id+'&_='+now).then(function(sm){
       (sm.injuries||[]).forEach(function(T){var ab=ESPN_FIX[T.team&&T.team.abbreviation]||(T.team&&T.team.abbreviation),list=T.injuries||[],mine=byTeam[ab]||[];if(!mine.length)return;
         var official=list.some(function(i){return i.date&&new Date(i.date).getTime()>=+g.kick-4*36e5});
         var byE={},byN={};list.forEach(function(i){var a=i.athlete||{};if(a.id)byE[a.id]=i;byN[normN(a.displayName)]=i});

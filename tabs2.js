@@ -52,7 +52,8 @@ function dynLine(L){var t=L.model&&L.model.teams&&L.model.teams[L.me];if(!t||!t.
 function renderHome(el){if(!D.leagues.length){el.innerHTML='<div class="panel empty">No active leagues.</div>';return}
   if(!D.M)D.M=computeAll();
   function card(L,odds){var st=standings(L),me=st[L.me],n=Object.keys(L.rosters).length,pt=(L.raw.settings||{}).playoff_teams||6,c=(D.M&&D.M.cards||[]).filter(function(x){return x.L===L})[0];
-    var live='';if(c){var started=c.me.ytp<c.me.lines.length||c.op.ytp<c.op.lines.length,anyLive=c.me.live+c.op.live>0;
+    var live='';if(L.bye){live='<div class="small" style="margin-top:4px">Wk '+D.week+': <b>BYE</b> · no matchup this week'+(D.week>=((L.raw.settings||{}).playoff_week_start||15)?' (playoff bye)':'')+' · <a href="rooting.html">📣 Rooting Mode →</a></div>'}
+    else if(c){var started=c.me.ytp<c.me.lines.length||c.op.ytp<c.op.lines.length,anyLive=c.me.live+c.op.live>0;
       live='<div class="small" style="margin-top:4px">Wk '+D.week+' vs <b>'+esc(ownerOf(L,L.opp).name)+'</b>: '+(started?f1(c.me.actSum)+'–'+f1(c.op.actSum)+' · ':'')+'proj '+f1(c.me.fin)+'–'+f1(c.op.fin)+' · <b style="color:'+(c.me.odds>=0.5?'var(--for)':'var(--ag)')+'">'+pct(c.me.odds)+'</b> '+(anyLive?'<span class="live">● LIVE</span>':started?'<span class="muted">'+bankLabel(c.me,c.op)+'</span>':'')+'</div>'}
     var o=odds&&odds[L.me];
     return '<div class="box" role="link" tabindex="0" style="display:block;color:inherit;cursor:pointer" onclick="if(!event.target.closest(\'a\'))location.hash=\'#sunday\'" onkeydown="if(event.key===\'Enter\')location.hash=\'#sunday\'"><div style="display:flex;justify-content:space-between;align-items:center"><h3 style="margin:2px 0">'+esc(L.name)+hq(L)+'</h3><span class="small muted">'+esc(ownerOf(L,L.me).name)+'</span></div>'+
