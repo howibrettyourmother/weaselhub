@@ -347,7 +347,7 @@
     var h = '<section class="rp-hero"><h1>📣 Playoff Rooting Mode</h1><div class="rp-sub">NFL Week ' + week + ' · ' + (SCOPE === 'all' ? 'all your leagues' : 'SHADYNASTY') + ' · updated ' + esc(ET_HM.format(new Date())) + ' ET</div>' +
       '<div class="rp-sub">You\'re rooting for <b>players</b>. The score is the player\'s weighted impact this week (projection × league stakes); bigger = matters more.</div></section>';
     h += '<section class="panel rp-lgs"><h2>🧭 Where you stand</h2><div class="rp-lggrid">' + M.leagues.map(function (i) { return leagueHTML(i, week, showLg); }).join('') + '</div></section>';
-    h += '<section class="panel rp-for"><h2 class="for">🟢 ROOT FOR <small>your starters that matter</small></h2>' + listHTML(PL.fors, 'for', showLg, 12) + '</section>';
+    h += '<section class="panel rp-for"><h2 class="for">🟢 ROOT FOR <small>'+(showLg?'your starters that matter':'players that matter to you')+'</small></h2>' + listHTML(PL.fors, 'for', showLg, 12) + '</section>';
     h += '<section class="panel rp-ag"><h2 class="ag">🔴 ROOT AGAINST <small>players starting against you</small></h2>' + listHTML(PL.ags, 'ag', showLg, 12) + '</section>';
     if (PL.wash.length) h += '<section class="panel"><h2>⚖️ Cancel out</h2><div class="small muted">These players help you in one league and hurt you in another by about the same amount.</div><ul class="rp-slist">' +
       PL.wash.map(function (P) { return '<li class="rp-s"><span class="rp-pn">' + esc(P.pi.n) + '</span> <span class="rp-pp">' + esc(P.pi.pos) + ' · ' + esc(P.pi.team) + '</span><div class="rp-lgs">' + leagueLines(P, showLg) + '</div></li>'; }).join('') + '</ul></section>';
