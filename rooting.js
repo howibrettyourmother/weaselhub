@@ -207,74 +207,117 @@
     return { games: games, ranked: ranked, quiet: quiet, against: against, leagues: leagues };
   }
 
+  // ---------------- player model (player-first, Dec 16 rework) ----------------
+  function shortLg(name) {
+    var n = String(name || '').trim();
+    if (/shadynasty/i.test(n)) return 'SHADYNASTY';
+    if (/2020/.test(n)) return 'F@$% 2020';
+    if (/junkies/i.test(n)) return 'Dynasty Junkies';
+    if (/live free/i.test(n)) return 'Live Free';
+    return n;
+  }
+  function stakesTxt(S, role) {
+    if (role === 'next') return 'bye · picks your next opponent';
+    if (role === 'nextopp') return 'likely next opponent';
+    if (S.kind === 'playoff') return 'playoff R' + S.round;
+    if (S.kind === 'final') return 'championship';
+    if (S.kind === 'consolation') return 'consolation';
+    if (S.phase === 'regular') return S.kind === 'reg-live' ? 'reg. season (seed live)' : 'reg. season';
+    return S.label;
+  }
+  function playersOf(M) {
+    var by = {};
+    M.games.forEach(function (x) {
+      x.items.forEach(function (it) {
+        if (!it.w || !it.val) return;
+        var P = by[it.id] = by[it.id] || { id: it.id, pi: it.pi, g: x.g, forV: 0, agV: 0, rows: [], projMax: 0, pts: it.pts };
+        if (it.sign > 0) P.forV += it.val; else P.agV += -it.val;
+        P.projMax = Math.max(P.projMax, it.proj);
+        var S = it.L.S;
+        var extra = '';
+        if (it.role === 'next') extra = it.sign < 0 ? ' · on ' + teamName(it.L, S.strong) + ' (projected favorite)' : ' · on ' + teamName(it.L, S.weak) + ' (projected underdog)';
+        if (it.role === 'nextopp') extra = ' · on ' + teamName(it.L, it.rid);
+        if (it.role === 'opp') extra = ' · vs ' + teamName(it.L, it.rid);
+        P.rows.push({ lg: shortLg(it.lname), stakes: stakesTxt(S, it.role), sign: it.sign, val: Math.abs(it.val), w: it.w, proj: it.proj, extra: extra });
+      });
+    });
+    var all = Object.keys(by).map(function (k) { var P = by[k]; P.net = P.forV - P.agV; P.mixed = P.forV > 0.05 && P.agV > 0.05; P.score = Math.abs(P.net); return P; });
+    var live = all.filter(function (P) { return !(P.g && P.g.state === 'post'); });
+    var done = all.filter(function (P) { return P.g && P.g.state === 'post'; });
+    var fors = live.filter(function (P) { return P.net > 0.05; }).sort(function (a, b) { return b.net - a.net; });
+    var ags = live.filter(function (P) { return P.net < -0.05; }).sort(function (a, b) { return a.net - b.net; });
+    var wash = live.filter(function (P) { return Math.abs(P.net) <= 0.05; });
+    return { fors: fors, ags: ags, wash: wash, done: done };
+  }
+
   // ---------------- render ----------------
   function kindPill(S) {
     var cls = S.weight >= 1 ? 'hot' : S.weight >= 0.4 ? 'warm' : 'cold';
     return '<span class="rp-pill ' + cls + '">' + esc(S.label) + ' · weight ×' + S.weight + '</span>';
   }
-  function topVerdict(x) {
-    var g = x.g, items = x.items.filter(function (it) { return it.w; }), thr = Math.max(1.5, 0.15 * x.heat);
-    var tl = function (ab) { var f = 0, a = 0, any = false; items.forEach(function (i) { if (i.pi.team !== ab) return; any = true; if (i.sign > 0) f += i.val; else a -= i.val; }); if (!any) return null; return f > a + 0.5 ? 'for' : a > f + 0.5 ? 'ag' : 'mix'; };
-    var abs = [g.teams.away.ab, g.teams.home.ab], forT = abs.filter(function (ab) { return tl(ab) === 'for'; }), agT = abs.filter(function (ab) { return tl(ab) === 'ag'; });
-    if (x.net > thr) return ['for', 'Root FOR ' + (forT.join(' + ') || 'your guys')];
-    if (x.net < -thr) return ['ag', 'Root AGAINST ' + (agT.join(' + ') || 'their guys')];
-    return ['split', 'Split' + (forT.length ? ': FOR ' + forT.join(' + ') : '') + (agT.length ? (forT.length ? ', ' : ': ') + 'AGAINST ' + agT.join(' + ') : '')];
+  function kickShort(g) {
+    if (!g) return 'no NFL game';
+    if (g.state === 'in') return '<span class="rp-live">● LIVE</span>';
+    if (g.state === 'post') return 'Final';
+    return esc(ET_TIME.format(g.kick).replace(',', '')) + ' ET';
   }
-  function kickTxt(g) {
-    if (g.state === 'in') return '<span class="rp-live">● LIVE</span> ' + esc(g.detail);
-    if (g.state === 'post') return 'FINAL ' + g.teams.away.score + '–' + g.teams.home.score;
-    return esc(ET_TIME.format(g.kick).replace(',', '')) + ' ET' + (g.tv && g.tv.length ? ' · ' + esc(g.tv.join('/')) : '');
+  function mixTxt(P) {
+    if (!P.mixed) return '';
+    var big = Math.max(P.forV, P.agV), size = P.score < 0.25 * big ? 'small' : P.score < 0.6 * big ? 'medium' : 'big';
+    return '<span class="rp-mix">⚖️ mixed: net root ' + (P.net > 0 ? 'for' : 'against') + ', ' + size + ' (for ' + f1(P.forV) + ' vs against ' + f1(P.agV) + ')</span>';
   }
-  function roleTxt(it) {
-    if (it.role === 'me') return 'your starter';
-    if (it.role === 'opp') return 'starts vs you';
-    if (it.role === 'next') return it.sign < 0 ? 'on the favorite to be your next opponent' : 'on the underdog to be your next opponent';
-    if (it.role === 'nextopp') return 'likely next opponent';
-    return it.role;
+  function leagueLines(P, showLg) {
+    var rows = P.rows.slice().sort(function (a, b) { return b.val - a.val; });
+    return rows.map(function (r) {
+      var tag = P.mixed ? '<b class="' + (r.sign > 0 ? 'for' : 'ag') + '">' + (r.sign > 0 ? 'FOR' : 'AGAINST') + '</b> ' : '';
+      return '<span class="rp-lgrow">' + tag + (showLg ? esc(r.lg) + ' · ' : '') + esc(r.stakes) + esc(r.extra) + ' <i>' + f1(r.val) + (r.w < 1 ? ' (×' + r.w + ')' : '') + '</i></span>';
+    }).join('');
   }
-  function merge(list) {
-    var by = {}, out = [];
-    list.forEach(function (it) {
-      var k = it.id, m = by[k];
-      if (!m) { m = by[k] = { id: it.id, pi: it.pi, lname: it.lname, sign: it.sign, proj: it.proj, pts: it.pts, val: 0, roles: [] }; out.push(m); }
-      m.val += it.val; m.roles.push((showLgAll ? it.lname + ': ' : '') + roleTxt(it) + (it.w < 1 ? ' ×' + it.w : ''));
+  function playerRow(P, rank, side, maxScore, showLg) {
+    var inj = P.pi.inj ? ' <span class="rp-inj">' + esc(String(P.pi.inj).toUpperCase()) + '</span>' : '';
+    var pct = Math.max(3, Math.round(100 * P.score / Math.max(0.01, maxScore)));
+    var pts = P.pts != null ? ' · ' + f1(P.pts) + ' pts' : '';
+    return '<li class="rp-p ' + side + (P.mixed ? ' mixed' : '') + '"><span class="rp-rk">' + rank + '</span>' +
+      '<div class="rp-pb"><div class="rp-p1"><span class="rp-pn">' + esc(P.pi.n) + '</span> <span class="rp-pp">' + esc(P.pi.pos) + ' · ' + esc(P.pi.team) + '</span>' + inj + '</div>' +
+      '<div class="rp-p2">' + kickShort(P.g) + ' · proj ' + f1(P.projMax) + pts + '</div>' +
+      (mixTxt(P) ? '<div>' + mixTxt(P) + '</div>' : '') +
+      '<div class="rp-lgs">' + leagueLines(P, showLg) + '</div>' +
+      '<div class="rp-bar"><i style="width:' + pct + '%"></i></div></div>' +
+      '<span class="rp-sc">' + f1(P.score) + '</span></li>';
+  }
+  function listHTML(list, side, showLg, limit) {
+    if (!list.length) return '<div class="empty">No players here this week.</div>';
+    var max = list[0].score, shown = limit ? list.slice(0, limit) : list;
+    var h = '<ol class="rp-plist">' + shown.map(function (P, i) { return playerRow(P, i + 1, side, max, showLg); }).join('') + '</ol>';
+    if (limit && list.length > limit) h += '<details class="rp-more"><summary>Show all ' + list.length + '</summary><ol class="rp-plist" start="' + (limit + 1) + '">' + list.slice(limit).map(function (P, i) { return playerRow(P, i + limit + 1, side, max, showLg); }).join('') + '</ol></details>';
+    return h;
+  }
+  function slateHTML(M, showLg) {
+    var groups = [], byK = {};
+    M.games.forEach(function (x) {
+      var items = x.items.filter(function (it) { return it.w && it.val; });
+      if (!items.length) return;
+      var k = x.g.kick.getTime();
+      if (!byK[k]) { byK[k] = { kick: x.g.kick, games: [] }; groups.push(byK[k]); }
+      byK[k].games.push(x);
     });
-    return out.sort(function (a, b) { return Math.abs(b.val) - Math.abs(a.val); });
-  }
-  function itemHTML(it, showLg) {
-    var inj = it.pi.inj ? ' <span class="rp-inj">' + esc(String(it.pi.inj).toUpperCase()) + '</span>' : '';
-    var pts = it.pts != null ? ' · ' + f1(it.pts) + ' pts' : '';
-    return '<li class="rp-it ' + (it.sign > 0 ? 'for' : 'ag') + '"><span><span class="rp-pn">' + esc(it.pi.n) + '</span> <span class="rp-pp">' + esc(it.pi.pos) + ' ' + esc(it.pi.team) + '</span>' + inj +
-      '</span><span class="rp-pr">' + f1(it.proj) + pts + '</span><span class="rp-lg">' + esc(it.roles.join(' · ')) + '</span></li>';
-  }
-  function gameHTML(x, rank, showLg) {
-    var g = x.g, away = g.teams.away.ab, home = g.teams.home.ab;
-    var items = x.items.filter(function (it) { return it.w; });
-    var side = function (ab) { return items.filter(function (it) { return it.pi.team === ab; }); };
-    var verdict, vcls;
-    var thr = Math.max(1.5, 0.15 * x.heat);
-    var tl = function (ab) { var its = side(ab); if (!its.length) return null; var f = 0, a = 0; its.forEach(function (i) { if (i.sign > 0) f += i.val; else a -= i.val; }); return f > a + 0.5 ? 'for' : a > f + 0.5 ? 'ag' : 'mix'; };
-    var forT = [away, home].filter(function (ab) { return tl(ab) === 'for'; }), agT = [away, home].filter(function (ab) { return tl(ab) === 'ag'; });
-    if (x.net > thr) { verdict = 'ROOT FOR' + (forT.length ? ' ' + forT.join(' + ') : ' your guys'); vcls = 'for'; }
-    else if (x.net < -thr) { verdict = 'ROOT AGAINST' + (agT.length ? ' ' + agT.join(' + ') : ' their guys'); vcls = 'ag'; }
-    else { verdict = 'SPLIT' + (forT.length ? ': root FOR ' + forT.join(' + ') : '') + (agT.length ? (forT.length ? ', ' : ': ') + 'AGAINST ' + agT.join(' + ') : '') + (!forT.length && !agT.length ? ': players on both sides cancel out' : ''); vcls = 'split'; }
-    var teamLine = function (ab) {
-      var its = side(ab); if (!its.length) return '';
-      var f = its.filter(function (i) { return i.sign > 0; }).reduce(function (a, i) { return a + i.val; }, 0);
-      var a2 = its.filter(function (i) { return i.sign < 0; }).reduce(function (a, i) { return a - i.val; }, 0);
-      var tag = f > a2 + 0.5 ? '<b class="for">FOR</b>' : a2 > f + 0.5 ? '<b class="ag">AGAINST</b>' : '<b class="split">MIXED</b>';
-      return '<span class="rp-tl">' + tag + ' ' + esc(ab) + '</span>';
-    };
-    var forI = merge(items.filter(function (i) { return i.sign > 0; }));
-    var agI = merge(items.filter(function (i) { return i.sign < 0; }));
-    var heatPct = Math.round(100 * x.heat / Math.max(0.01, gameHTML.max || x.heat));
-    return '<article class="rp-game ' + vcls + '"><header><span class="rp-rank">#' + rank + '</span><div class="rp-gh"><b>' + esc(away) + ' @ ' + esc(home) + '</b><span class="rp-kick">' + kickTxt(g) + '</span></div>' +
-      '<div class="rp-heat" title="importance"><i style="width:' + heatPct + '%"></i></div></header>' +
-      '<div class="rp-verdict ' + vcls + '">' + verdict + '<span class="rp-teams">' + teamLine(away) + teamLine(home) + '</span></div>' +
-      '<div class="rp-cols">' +
-      (forI.length ? '<div class="rp-col"><h4 class="for">🟢 Root FOR</h4><ul>' + forI.map(function (i) { return itemHTML(i, showLg); }).join('') + '</ul></div>' : '') +
-      (agI.length ? '<div class="rp-col"><h4 class="ag">🔴 Root AGAINST</h4><ul>' + agI.map(function (i) { return itemHTML(i, showLg); }).join('') + '</ul></div>' : '') +
-      '</div><div class="rp-score small">Importance ' + f1(x.heat) + ' · net ' + (x.net >= 0 ? '+' : '−') + f1(Math.abs(x.net)) + ' (FOR minus AGAINST, weighted)</div></article>';
+    groups.sort(function (a, b) { return a.kick - b.kick; });
+    if (!groups.length) return '<div class="empty">Nothing left to root on this week.</div>';
+    var PL = playersOf(M), idx = {};
+    PL.fors.concat(PL.ags, PL.wash, PL.done).forEach(function (P) { idx[P.id] = P; });
+    return groups.map(function (gr) {
+      var ids = {}, ps = [];
+      gr.games.forEach(function (x) { x.items.forEach(function (it) { if (it.w && it.val && !ids[it.id] && idx[it.id]) { ids[it.id] = 1; ps.push(idx[it.id]); } }); });
+      ps.sort(function (a, b) { return b.score - a.score; });
+      var g0 = gr.games[0].g;
+      return '<div class="rp-slot"><h3>' + esc(ET_TIME.format(gr.kick).replace(',', '')) + ' ET' + (g0.state === 'post' ? ' · final' : g0.state === 'in' ? ' · live' : '') + '</h3><ul class="rp-slist">' +
+        ps.map(function (P) {
+          var side = P.net > 0.05 ? 'for' : P.net < -0.05 ? 'ag' : 'split';
+          var lab = side === 'for' ? 'ROOT FOR' : side === 'ag' ? 'ROOT AGAINST' : 'EVEN';
+          return '<li class="rp-s ' + side + '"><b class="' + side + '">' + lab + '</b> <span class="rp-pn">' + esc(P.pi.n) + '</span> <span class="rp-pp">' + esc(P.pi.pos) + ' · ' + esc(P.pi.team) + '</span>' +
+            (P.mixed ? ' <span class="rp-mix">mixed</span>' : '') + '<span class="rp-sv">' + f1(P.score) + '</span><div class="rp-lgs">' + leagueLines(P, showLg) + '</div></li>';
+        }).join('') + '</ul></div>';
+    }).join('');
   }
   function leagueHTML(info, week, showLg) {
     var S = info.S, L = info.L;
@@ -283,48 +326,40 @@
       var started = info.myPts > 0 || info.oppPts > 0;
       h += '<div class="rp-mu">vs <b>' + esc(info.oppName) + '</b> <span class="muted">' + esc(info.oppHandle) + '</span><br>' +
         (started ? f1(info.myPts) + '–' + f1(info.oppPts) + ' · ' : '') + 'proj ' + f1(info.myProj) + '–' + f1(info.oppProj) + ' · <b>' + Math.round(info.winp * 100) + '%</b> to win</div>';
-      if (S.next && S.next.known && S.weight >= 1) h += '<div class="small muted">If you win: ' + esc(teamName(L, S.next.known[0])) + ' next (small ×0.15 against their starters).</div>';
+      if (S.next && S.next.known && S.weight >= 1) h += '<div class="small muted">If you win: ' + esc(teamName(L, S.next.known[0])) + ' next. Their starters count ×0.15 against you.</div>';
       if (S.next && S.next.possible && S.weight >= 1) h += '<div class="small muted">If you win: winner of ' + S.next.possible.map(function (r) { return esc(teamName(L, r)); }).join(' vs ') + '.</div>';
     } else if (S.kind === 'bye') {
       h += '<div class="rp-mu">No game this week. Your starters don\'t count (weight 0).</div>';
-      if (S.next && S.next.possible) {
-        var ps = S.next.possible;
-        h += '<div class="small">Next round: winner of <b>' + esc(teamName(L, ps[0])) + '</b> (proj ' + f1(sideProj(L, L.mu.filter(function (m) { return m.roster_id === ps[0]; })[0])) + ') vs <b>' +
-          esc(teamName(L, ps[1])) + '</b> (proj ' + f1(sideProj(L, L.mu.filter(function (m) { return m.roster_id === ps[1]; })[0])) + '). Small ×0.2 root against the favorite' + (S.strong ? ' (' + esc(teamName(L, S.strong)) + ')' : '') + '.</div>';
+      if (S.next && S.next.possible && S.strong) {
+        h += '<div class="small">Next round: <b>' + esc(teamName(L, S.next.possible[0])) + '</b> vs <b>' + esc(teamName(L, S.next.possible[1])) + '</b>. That game <b>picks your next opponent</b>: starters on ' +
+          esc(teamName(L, S.strong)) + ' (projected favorite, ' + f1(Math.max(S.pa, S.pb)) + ') are small root-against, starters on ' + esc(teamName(L, S.weak)) + ' (projected underdog, ' + f1(Math.min(S.pa, S.pb)) + ') are small root-for. ×0.2.</div>';
       } else if (S.next && S.next.known) h += '<div class="small">Next round vs ' + S.next.known.map(function (r) { return esc(teamName(L, r)); }).join(', ') + '.</div>';
     } else if (S.kind === 'consolation') {
-      h += '<div class="rp-mu">' + (S.opp ? '' : 'No matchup. ') + 'Low stakes: counted at ×0.1.</div>';
+      h += '<div class="rp-mu">Low stakes: counted at ×0.1.</div>';
     }
     if (S.phase === 'regular') h += '<div class="small muted">Playoffs start Week ' + S.pws + ' · #' + S.rank + ' now · ' + S.weeksLeft + ' regular-season week' + (S.weeksLeft === 1 ? '' : 's') + ' left.</div>';
     return h + '</div>';
   }
   function render(M, week, G) {
-    var showLg = SCOPE === 'all'; showLgAll = showLg;
-    gameHTML.max = M.ranked.length ? M.ranked[0].heat : 1;
-    var top = M.ranked.slice(0, 3);
-    var h = '<section class="rp-hero"><h1>📣 Playoff Rooting Mode</h1><div class="rp-sub">NFL Week ' + week + ' · ' + (SCOPE === 'all' ? 'all your leagues' : 'SHADYNASTY') + ' · updated ' + esc(ET_HM.format(new Date())) + ' ET</div>';
-    if (top.length) {
-      h += '<div class="rp-top3">' + top.map(function (x, i) {
-        var g = x.g, v = topVerdict(x);
-        return '<div class="rp-t3 ' + v[0] + '"><span>#' + (i + 1) + '</span><b>' + esc(g.teams.away.ab) + ' @ ' + esc(g.teams.home.ab) + '</b><em>' + v[1] + '</em></div>';
-      }).join('') + '</div>';
-    }
-    h += '</section>';
+    var showLg = SCOPE === 'all';
+    var PL = playersOf(M);
+    window.__ROOTING_PLAYERS = PL;
+    var h = '<section class="rp-hero"><h1>📣 Playoff Rooting Mode</h1><div class="rp-sub">NFL Week ' + week + ' · ' + (SCOPE === 'all' ? 'all your leagues' : 'SHADYNASTY') + ' · updated ' + esc(ET_HM.format(new Date())) + ' ET</div>' +
+      '<div class="rp-sub">You\'re rooting for <b>players</b>. The score is the player\'s weighted impact this week (projection × league stakes); bigger = matters more.</div></section>';
     h += '<section class="panel rp-lgs"><h2>🧭 Where you stand</h2><div class="rp-lggrid">' + M.leagues.map(function (i) { return leagueHTML(i, week, showLg); }).join('') + '</div></section>';
-    h += '<section class="panel"><h2>🔥 Games by importance</h2>' + (M.ranked.length ? M.ranked.map(function (x, i) { return gameHTML(x, i + 1, showLg); }).join('') : '<div class="empty">No starters tied to your stakes this week.</div>') +
-      (M.quiet.length ? '<div class="small muted rp-quiet">Nothing at stake: ' + M.quiet.map(function (x) { return esc(x.g.teams.away.ab) + ' @ ' + esc(x.g.teams.home.ab); }).join(', ') + '</div>' : '') + '</section>';
-    h += '<section class="panel"><h2>😈 Root against hardest</h2>' + (M.against.length ? '<ol class="rp-hard">' + M.against.slice(0, 8).map(function (p) {
-      return '<li><span class="rp-pn">' + esc(p.pi.n) + '</span> <span class="rp-pp">' + esc(p.pi.pos) + ' ' + esc(p.pi.team) + '</span>' + (p.pi.inj ? ' <span class="rp-inj">' + esc(String(p.pi.inj).toUpperCase()) + '</span>' : '') +
-        '<span class="rp-hv">' + f1(p.v) + '</span><div class="small muted">' + p.where.map(function (w) { return (showLg ? esc(w.lname) + ': ' : '') + esc(w.role === 'opp' ? 'starts vs you' : w.role === 'next' ? 'on the favorite to be your next opponent' : 'likely next opponent') + ' · ' + f1(w.proj) + ' proj' + (w.w < 1 ? ' · ×' + w.w : ''); }).join('<br>') + '</div></li>';
-    }).join('') + '</ol>' : '<div class="empty">Nobody to root against this week.</div>') + '</section>';
-    h += '<section class="panel rp-how"><h2>ℹ️ How this is scored</h2><div class="small">Each starter\'s <b>Sleeper projection</b> (points still to come once games start) × his league\'s <b>stakes weight</b>: live playoff elimination game ×1.25, championship round ×1.5, regular season with a playoff spot or seed still live ×0.45, regular season with nothing to play for ×0.15, consolation / Toilet Bowl ×0.1, playoff bye ×0 for your own starters. ' +
-      'On a bye, the game that decides your next opponent gets a small ×0.2: root against the projected favorite\'s starters, root for the underdog\'s. A known next-round opponent in a live playoff league gets ×0.15 against. ' +
-      '<b>Importance</b> = total weighted points in the game (both sides). <b>Net</b> = FOR minus AGAINST. Games already finished drop out. Projections are scored with each league\'s own settings. Live from Sleeper on every load and every 2 minutes; nothing is sent to Sleeper.</div></section>';
+    h += '<section class="panel rp-for"><h2 class="for">🟢 ROOT FOR <small>your starters that matter</small></h2>' + listHTML(PL.fors, 'for', showLg, 12) + '</section>';
+    h += '<section class="panel rp-ag"><h2 class="ag">🔴 ROOT AGAINST <small>players starting against you</small></h2>' + listHTML(PL.ags, 'ag', showLg, 12) + '</section>';
+    if (PL.wash.length) h += '<section class="panel"><h2>⚖️ Cancel out</h2><div class="small muted">These players help you in one league and hurt you in another by about the same amount.</div><ul class="rp-slist">' +
+      PL.wash.map(function (P) { return '<li class="rp-s"><span class="rp-pn">' + esc(P.pi.n) + '</span> <span class="rp-pp">' + esc(P.pi.pos) + ' · ' + esc(P.pi.team) + '</span><div class="rp-lgs">' + leagueLines(P, showLg) + '</div></li>'; }).join('') + '</ul></section>';
+    h += '<details class="panel rp-slate"><summary>🗓️ Game slate by kickoff (optional)</summary>' + slateHTML(M, showLg) + '</details>';
+    h += '<section class="panel rp-how"><h2>ℹ️ How this is scored</h2><div class="small">Each starter\'s <b>Sleeper projection</b> (points still to come once his game starts) × his league\'s <b>stakes weight</b>: live playoff elimination game ×1.25, championship round ×1.5, regular season with a playoff spot or seed still live ×0.45, regular season with nothing to play for ×0.15, consolation / Toilet Bowl ×0.1, playoff bye ×0 for your own starters. ' +
+      'When you\'re on a bye, the game that <b>picks your next opponent</b> gets a small ×0.2: starters on the projected favorite are root-against, starters on the projected underdog are root-for. A known next-round opponent in a live playoff league gets ×0.15 against. ' +
+      'A player in several leagues has his leagues added together. If he helps you in one league and hurts you in another, the two are <b>netted</b> and he shows once, on the side the net favors, marked "mixed". Players whose games are over drop off. Projections are scored with each league\'s own settings. Live from Sleeper on every load and every 2 minutes; nothing is sent to Sleeper.</div></section>';
     $('#rp').innerHTML = h;
   }
 
   // ---------------- boot ----------------
-  var LAST = null, showLgAll = true;
+  var LAST = null;
   function run() {
     return getJSON(SAPI + '/v1/state/nfl').then(function (st) {
       STATE = st; var season = st.league_season || st.season, week = +(new URLSearchParams(location.search).get('w') || st.display_week || st.week || 1);

@@ -49,3 +49,25 @@
 .rp-how .small{opacity:.85;line-height:1.45}
 .rp .small{font-size:12.5px}
 .rp .muted{opacity:.7}
+/* player-first lists */
+.rp-plist{list-style:none;margin:0;padding:0}
+.rp-p{display:grid;grid-template-columns:26px 1fr auto;gap:0 8px;padding:9px 0;border-top:1px solid rgba(255,255,255,.07);align-items:start}
+.rp-rk{font:700 17px Oswald,sans-serif;opacity:.6;text-align:center;padding-top:2px}
+.rp-p1{font-size:16px;line-height:1.25}
+.rp-p2{font-size:12.5px;opacity:.75;margin-top:1px}
+.rp-lgs{display:flex;flex-direction:column;gap:1px;margin-top:3px;font-size:12.5px}
+.rp-lgrow i{font-style:normal;opacity:.6}
+.rp-mix{display:inline-block;margin-top:3px;font-size:12px;font-weight:700;color:#f5c542;background:rgba(245,197,66,.12);border-radius:6px;padding:1px 6px}
+.rp-bar{height:5px;border-radius:3px;background:rgba(255,255,255,.08);margin-top:6px;overflow:hidden}
+.rp-bar i{display:block;height:100%}
+.rp-p.for .rp-bar i{background:#3ddc84}.rp-p.ag .rp-bar i{background:#ff5c6c}
+.rp-sc{font:700 17px Oswald,sans-serif;font-variant-numeric:tabular-nums;padding-top:2px}
+.rp-p.for .rp-sc{color:#3ddc84}.rp-p.ag .rp-sc{color:#ff5c6c}
+.rp-more{margin-top:6px}
+.rp-more summary,.rp-slate summary{cursor:pointer;font-weight:700;padding:6px 0}
+.rp-slot h3{margin:10px 0 4px;font:700 15px Oswald,sans-serif;opacity:.9}
+.rp-slist{list-style:none;margin:0;padding:0}
+.rp-s{padding:6px 0;border-top:1px solid rgba(255,255,255,.06);font-size:14px}
+.rp-s>b{font-size:11px;letter-spacing:.3px;margin-right:4px}
+.rp-sv{float:right;font-weight:700;opacity:.8}
+.rp h2 small{font:400 12px system-ui,sans-serif;opacity:.65;margin-left:6px;text-transform:none}
